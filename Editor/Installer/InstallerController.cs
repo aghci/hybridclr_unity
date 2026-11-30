@@ -66,7 +66,8 @@ namespace HybridCLR.Editor.Installer
         {
             public string branch;
 
-            //public string hash;
+            public string url;
+            public string commit;
         }
 
         [Serializable]
@@ -258,10 +259,26 @@ namespace HybridCLR.Editor.Installer
 #endif
         }
 
-        void CloneBranch(string workDir, string repoUrl, string branch, string repoDir)
+        void CloneVersion(string workDir, string configuredRepoUrl, VersionDesc version, string repoDir)
         {
+            string repoUrl = string.IsNullOrEmpty(version.url) ? configuredRepoUrl : version.url;
             BashUtil.RemoveDir(repoDir);
-            BashUtil.RunCommand(workDir, "git", new string[] {"clone", "-b", branch, "--depth", "1", repoUrl, repoDir});
+            int exitCode = BashUtil.RunCommand(workDir, "git", new string[] {"clone", "-b", version.branch, "--depth", "1", repoUrl, repoDir});
+            if (exitCode != 0 || !Directory.Exists(repoDir))
+            {
+                throw new InvalidOperationException($"Failed to clone {repoUrl} at {version.branch}.");
+            }
+
+            if (!string.IsNullOrEmpty(version.commit))
+            {
+                (int ExitCode, string StdOut, string StdErr) revision = BashUtil.RunCommand2(
+                    repoDir, "git", new string[] {"rev-parse", "--verify", "HEAD"}, false);
+                string actual = revision.StdOut.Trim();
+                if (revision.ExitCode != 0 || actual != version.commit)
+                {
+                    throw new InvalidOperationException($"Unexpected revision for {repoUrl} at {version.branch}. Expected {version.commit}, got {actual}.");
+                }
+            }
         }
 
         private string PrepareLibil2cppWithHybridclrFromGitRepo()
@@ -270,25 +287,11 @@ namespace HybridCLR.Editor.Installer
             Directory.CreateDirectory(workDir);
             //BashUtil.RecreateDir(workDir);
 
-            // clone hybridclr
-            string hybridclrRepoURL = HybridCLRSettings.Instance.hybridclrRepoURL;
             string hybridclrRepoDir = $"{workDir}/{hybridclr_repo_path}";
-            CloneBranch(workDir, hybridclrRepoURL, _curDefaultVersion.hybridclr.branch, hybridclrRepoDir);
+            CloneVersion(workDir, HybridCLRSettings.Instance.hybridclrRepoURL, _curDefaultVersion.hybridclr, hybridclrRepoDir);
 
-            if (!Directory.Exists(hybridclrRepoDir))
-            {
-                throw new Exception($"clone hybridclr fail. url: {hybridclrRepoURL}");
-            }
-
-            // clone il2cpp_plus
-            string il2cppPlusRepoURL = HybridCLRSettings.Instance.il2cppPlusRepoURL;
             string il2cppPlusRepoDir = $"{workDir}/{il2cpp_plus_repo_path}";
-            CloneBranch(workDir, il2cppPlusRepoURL, _curDefaultVersion.il2cpp_plus.branch, il2cppPlusRepoDir);
-
-            if (!Directory.Exists(il2cppPlusRepoDir))
-            {
-                throw new Exception($"clone il2cpp_plus fail. url: {il2cppPlusRepoDir}");
-            }
+            CloneVersion(workDir, HybridCLRSettings.Instance.il2cppPlusRepoURL, _curDefaultVersion.il2cpp_plus, il2cppPlusRepoDir);
 
             Directory.Move($"{hybridclrRepoDir}/hybridclr", $"{il2cppPlusRepoDir}/libil2cpp/hybridclr");
             return $"{il2cppPlusRepoDir}/libil2cpp";

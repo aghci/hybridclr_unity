@@ -12,8 +12,16 @@
     },
     {
         "unity_version":"2021",
-        "hybridclr" : { "branch":"v8.15.0"},
-        "il2cpp_plus": { "branch":"v2021-8.15.0"}
+        "hybridclr": {
+            "url": "https://github.com/aghci/hybridclr.git",
+            "branch": "v8.15.0-aghci.1",
+            "commit": "014e748a22afd883352e8c588b2e9dd9c1a76df5"
+        },
+        "il2cpp_plus": {
+            "url": "https://github.com/focus-creative-games/il2cpp_plus.git",
+            "branch": "v2021-8.15.0",
+            "commit": "1aceda0bacec1ef2049b0cfd9a2e1fd3fde3fdb4"
+        }
     },
     {
         "unity_version":"2022",
